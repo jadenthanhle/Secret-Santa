@@ -461,13 +461,13 @@
     <!-- Snowfall Canvas -->
     <canvas id="snowCanvas"></canvas>
 
-    <!-- Hidden YouTube Player Container (for background music) -->
-    <div id="ytPlayerWrapper" class="fixed -top-[9999px] -left-[9999px] opacity-0 pointer-events-none">
-        <div id="ytPlayer"></div>
+    <!-- Hidden YouTube Player Container (Real 200x200px size to prevent YouTube autoplay blocking) -->
+    <div id="ytPlayerWrapper" style="position: fixed; bottom: 0; left: 0; width: 200px; height: 200px; opacity: 0.01; pointer-events: none; z-index: -1; overflow: hidden;">
+        <div id="yt-player"></div>
     </div>
 
-    <!-- Top Navigation Controls (Always visible on main screen) -->
-    <header class="fixed top-4 left-4 right-4 z-40 flex items-center justify-between pointer-events-none">
+    <!-- Top Navigation Controls (Always visible on both splash & main screen) -->
+    <header class="fixed top-4 left-4 right-4 z-[60] flex items-center justify-between pointer-events-none">
         <!-- Left Controls: Admin & Quick Restart -->
         <div class="flex items-center gap-2 pointer-events-auto">
             <button id="btnAdmin" class="flex items-center gap-2 px-4 py-2 rounded-full bg-black/40 hover:bg-black/60 border border-amber-400/60 text-amber-200 text-sm font-semibold backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
@@ -486,10 +486,10 @@
                 <i class="fa-solid fa-gifts text-amber-400"></i>
                 <span>Còn lại: <strong id="remainingCount" class="text-amber-300">0</strong>/<span id="totalCount">0</span></span>
             </div>
-            <button id="btnNextSong" title="Chuyển bài hát tiếp theo" class="flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 border border-amber-400/50 text-amber-200 text-sm backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
+            <button id="btnNextSong" title="Chuyển bài hát tiếp theo" class="flex items-center justify-center w-9 h-9 rounded-full bg-black/50 hover:bg-black/70 border border-amber-400/60 text-amber-200 text-sm backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
                 <i class="fa-solid fa-forward-step text-amber-300"></i>
             </button>
-            <button id="btnToggleMusic" title="Bật / Tắt nhạc Giáng sinh" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-900/70 hover:bg-red-800/90 border border-amber-400/60 text-amber-100 text-sm font-semibold backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
+            <button id="btnToggleMusic" title="Bật / Tắt nhạc Giáng sinh" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-900/80 hover:bg-red-800/95 border border-amber-400/70 text-amber-100 text-sm font-semibold backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
                 <i id="musicIcon" class="fa-solid fa-volume-xmark text-amber-300"></i>
                 <span class="hidden sm:inline" id="musicText">Bật nhạc</span>
             </button>
@@ -902,12 +902,69 @@
         }
 
         /* =========================================
-           2. YOUTUBE BACKGROUND MUSIC API (PLAYLIST 3 SONGS)
+           2. YOUTUBE BACKGROUND MUSIC API + WEB AUDIO FALLBACK
         ========================================= */
         const PLAYLIST_IDS = ['aAkMkVFwAoo', 'LUjn3RpkcKY', 'LUjn3RpkcKY'];
         let currentSongIdx = Math.floor(Math.random() * PLAYLIST_IDS.length);
         let ytPlayer = null;
         let isMusicPlaying = false;
+        let isFallbackPlaying = false;
+        let fallbackTimer = null;
+        let fallbackNoteIdx = 0;
+        let failedSongIndices = new Set();
+        let ytApiReady = false;
+
+        // Jingle Bells melody (freq in Hz, duration in ms)
+        const JINGLE_BELLS_NOTES = [
+            [659.25, 220], [659.25, 220], [659.25, 440],
+            [659.25, 220], [659.25, 220], [659.25, 440],
+            [659.25, 220], [783.99, 220], [523.25, 330], [587.33, 140], [659.25, 700],
+            [698.46, 220], [698.46, 220], [698.46, 330], [698.46, 140],
+            [698.46, 220], [659.25, 220], [659.25, 220], [659.25, 110], [659.25, 110],
+            [659.25, 220], [587.33, 220], [587.33, 220], [659.25, 220], [587.33, 440], [783.99, 440],
+            [659.25, 220], [659.25, 220], [659.25, 440],
+            [659.25, 220], [659.25, 220], [659.25, 440],
+            [659.25, 220], [783.99, 220], [523.25, 330], [587.33, 140], [659.25, 700],
+            [698.46, 220], [698.46, 220], [698.46, 330], [698.46, 140],
+            [698.46, 220], [659.25, 220], [659.25, 220], [659.25, 110], [659.25, 110],
+            [783.99, 220], [783.99, 220], [698.46, 220], [587.33, 220], [523.25, 800]
+        ];
+
+        function startFallbackMusic() {
+            if (isFallbackPlaying) return;
+            initAudio();
+            isFallbackPlaying = true;
+            updateMusicUI(true);
+
+            function playNextNote() {
+                if (!isFallbackPlaying) return;
+                const [freq, dur] = JINGLE_BELLS_NOTES[fallbackNoteIdx];
+                try {
+                    if (audioCtx && audioCtx.state === 'running') {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur / 1000) * 0.9);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start();
+                        osc.stop(audioCtx.currentTime + (dur / 1000) * 0.92);
+                    }
+                } catch (e) {}
+
+                fallbackNoteIdx = (fallbackNoteIdx + 1) % JINGLE_BELLS_NOTES.length;
+                fallbackTimer = setTimeout(playNextNote, dur + 35);
+            }
+            playNextNote();
+        }
+
+        function stopFallbackMusic() {
+            isFallbackPlaying = false;
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+        }
 
         // Load YouTube IFrame API asynchronously
         const tag = document.createElement('script');
@@ -915,86 +972,130 @@
         const firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
+        // If YouTube API fails to load or start playing after 2s, automatically enable Jingle Bells fallback
+        setTimeout(() => {
+            if (!ytApiReady || (!isMusicPlaying && !isFallbackPlaying)) {
+                startFallbackMusic();
+            }
+        }, 2000);
+
         function onYouTubeIframeAPIReady() {
-            ytPlayer = new YT.Player('ytPlayer', {
-                height: '0',
-                width: '0',
+            ytApiReady = true;
+            ytPlayer = new YT.Player('yt-player', {
+                height: '200',
+                width: '200',
                 videoId: PLAYLIST_IDS[currentSongIdx],
                 playerVars: {
                     autoplay: 1,
                     controls: 0,
                     showinfo: 0,
-                    modestbranding: 1
+                    modestbranding: 1,
+                    origin: window.location.origin
                 },
                 events: {
                     onReady: (event) => {
                         try {
-                            event.target.setVolume(60);
+                            event.target.setVolume(75);
                             event.target.unMute();
                             event.target.playVideo();
                         } catch (e) {}
                     },
                     onStateChange: (event) => {
                         if (event.data === YT.PlayerState.PLAYING) {
+                            stopFallbackMusic();
                             updateMusicUI(true);
                         } else if (event.data === YT.PlayerState.PAUSED) {
-                            updateMusicUI(false);
+                            if (!isFallbackPlaying) updateMusicUI(false);
                         } else if (event.data === YT.PlayerState.ENDED) {
                             playNextSong();
+                        }
+                    },
+                    onError: (event) => {
+                        // Error 101/150: embedding blocked by copyright; skip to next song
+                        failedSongIndices.add(currentSongIdx);
+                        if (failedSongIndices.size >= PLAYLIST_IDS.length) {
+                            startFallbackMusic();
+                        } else {
+                            playNextSong(true);
                         }
                     }
                 }
             });
         }
 
-        function playNextSong() {
-            if (!ytPlayer || typeof ytPlayer.loadVideoById !== 'function') return;
-            // Pick next song rotating/randomizing among the 3 songs
-            let nextIdx = (currentSongIdx + 1) % PLAYLIST_IDS.length;
-            if (Math.random() > 0.5 && PLAYLIST_IDS.length > 1) {
-                const candidates = PLAYLIST_IDS.map((_, i) => i).filter(i => i !== currentSongIdx);
-                nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+        function playNextSong(skipFailed = false) {
+            if (!ytPlayer || typeof ytPlayer.loadVideoById !== 'function') {
+                startFallbackMusic();
+                return;
             }
-            currentSongIdx = nextIdx;
+            let candidates = PLAYLIST_IDS.map((_, i) => i).filter(i => i !== currentSongIdx);
+            if (skipFailed) {
+                candidates = candidates.filter(i => !failedSongIndices.has(i));
+            }
+            if (candidates.length === 0) {
+                startFallbackMusic();
+                return;
+            }
+            currentSongIdx = candidates[Math.floor(Math.random() * candidates.length)];
             try {
+                stopFallbackMusic();
                 ytPlayer.loadVideoById(PLAYLIST_IDS[currentSongIdx]);
-                ytPlayer.setVolume(60);
+                ytPlayer.setVolume(75);
                 ytPlayer.unMute();
                 updateMusicUI(true);
-            } catch (e) {}
+            } catch (e) {
+                startFallbackMusic();
+            }
         }
 
         // One-time fallback to start & unmute music on first user interaction
-        // if the browser blocked autoplay with audio on load
         function unlockAudioOnFirstInteraction() {
-            if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+            initAudio();
+            if (ytPlayer && typeof ytPlayer.playVideo === 'function' && failedSongIndices.size < PLAYLIST_IDS.length) {
                 if (!isMusicPlaying) {
                     try {
-                        ytPlayer.setVolume(60);
+                        ytPlayer.setVolume(75);
                         ytPlayer.unMute();
                         ytPlayer.playVideo();
-                    } catch (e) {}
+                    } catch (e) {
+                        startFallbackMusic();
+                    }
                 }
+            } else if (!isFallbackPlaying) {
+                startFallbackMusic();
             }
-            document.removeEventListener('click', unlockAudioOnFirstInteraction);
-            document.removeEventListener('touchstart', unlockAudioOnFirstInteraction);
-            document.removeEventListener('keydown', unlockAudioOnFirstInteraction);
+            document.removeEventListener('click', unlockAudioOnFirstInteraction, true);
+            document.removeEventListener('touchstart', unlockAudioOnFirstInteraction, true);
+            document.removeEventListener('keydown', unlockAudioOnFirstInteraction, true);
         }
-        document.addEventListener('click', unlockAudioOnFirstInteraction, { once: true });
-        document.addEventListener('touchstart', unlockAudioOnFirstInteraction, { once: true });
-        document.addEventListener('keydown', unlockAudioOnFirstInteraction, { once: true });
+        document.addEventListener('click', unlockAudioOnFirstInteraction, true);
+        document.addEventListener('touchstart', unlockAudioOnFirstInteraction, true);
+        document.addEventListener('keydown', unlockAudioOnFirstInteraction, true);
 
         function toggleMusic(forcePlay = null) {
-            if (!ytPlayer || typeof ytPlayer.playVideo !== 'function') {
-                return;
-            }
-            const shouldPlay = forcePlay !== null ? forcePlay : !isMusicPlaying;
+            initAudio();
+            const currentlyPlaying = isMusicPlaying || isFallbackPlaying;
+            const shouldPlay = forcePlay !== null ? forcePlay : !currentlyPlaying;
+
             if (shouldPlay) {
-                ytPlayer.setVolume(60);
-                ytPlayer.playVideo();
-                updateMusicUI(true);
+                if (ytPlayer && typeof ytPlayer.playVideo === 'function' && failedSongIndices.size < PLAYLIST_IDS.length) {
+                    stopFallbackMusic();
+                    try {
+                        ytPlayer.setVolume(75);
+                        ytPlayer.unMute();
+                        ytPlayer.playVideo();
+                        updateMusicUI(true);
+                    } catch (e) {
+                        startFallbackMusic();
+                    }
+                } else {
+                    startFallbackMusic();
+                }
             } else {
-                ytPlayer.pauseVideo();
+                stopFallbackMusic();
+                if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+                    try { ytPlayer.pauseVideo(); } catch (e) {}
+                }
                 updateMusicUI(false);
             }
         }
@@ -1624,6 +1725,8 @@
                     splash.style.display = 'none';
                     renderCircleBoard();
                 }, 700);
+            });
+
             // Music toggle & next song
             document.getElementById('btnToggleMusic').addEventListener('click', () => toggleMusic());
             document.getElementById('btnNextSong').addEventListener('click', () => playNextSong());
