@@ -366,6 +366,79 @@
             opacity: 1;
         }
 
+        /* =========================================
+           GIANT CHRISTMAS BOMB SPECIAL EFFECT
+        ========================================= */
+        .bomb-stage {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 280px;
+        }
+
+        .xmas-bomb {
+            position: relative;
+            width: 190px;
+            height: 190px;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+
+        .xmas-bomb.shake-hard {
+            animation: bombShakeHard 0.14s infinite;
+        }
+
+        @keyframes bombShakeHard {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1.05); }
+            25% { transform: translate(-7px, 5px) rotate(-6deg) scale(1.09); }
+            50% { transform: translate(7px, -5px) rotate(6deg) scale(1.12); }
+            75% { transform: translate(-5px, -4px) rotate(-4deg) scale(1.08); }
+            100% { transform: translate(5px, 4px) rotate(4deg) scale(1.06); }
+        }
+
+        .xmas-bomb.exploded {
+            transform: scale(2.2);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.35s ease-out, opacity 0.3s ease-out;
+        }
+
+        .fuse-spark {
+            transform-origin: center;
+            animation: sparkPulse 0.18s infinite alternate;
+        }
+
+        @keyframes sparkPulse {
+            from { transform: scale(0.85); opacity: 0.85; }
+            to { transform: scale(1.35); opacity: 1; }
+        }
+
+        .bomb-flash {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle, #fff8dc 0%, #ffd700 35%, #ff4500 75%, transparent 100%);
+            z-index: 65;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease-out;
+        }
+
+        .bomb-flash.active {
+            opacity: 0.95;
+        }
+
+        .bomb-winner-reveal {
+            transform: scale(0.3);
+            opacity: 0;
+            transition: all 0.65s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .bomb-winner-reveal.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
         /* Custom Scrollbar for Admin Modal */
         .custom-scroll::-webkit-scrollbar {
             width: 6px;
@@ -413,12 +486,18 @@
                 <i class="fa-solid fa-gifts text-amber-400"></i>
                 <span>Còn lại: <strong id="remainingCount" class="text-amber-300">0</strong>/<span id="totalCount">0</span></span>
             </div>
+            <button id="btnNextSong" title="Chuyển bài hát tiếp theo" class="flex items-center justify-center w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 border border-amber-400/50 text-amber-200 text-sm backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
+                <i class="fa-solid fa-forward-step text-amber-300"></i>
+            </button>
             <button id="btnToggleMusic" title="Bật / Tắt nhạc Giáng sinh" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-900/70 hover:bg-red-800/90 border border-amber-400/60 text-amber-100 text-sm font-semibold backdrop-blur-md shadow-lg transition hover:scale-105 active:scale-95">
                 <i id="musicIcon" class="fa-solid fa-volume-xmark text-amber-300"></i>
                 <span class="hidden sm:inline" id="musicText">Bật nhạc</span>
             </button>
         </div>
     </header>
+
+    <!-- Screen Flash Overlay for Bomb Explosion -->
+    <div id="bombFlash" class="bomb-flash"></div>
 
     <!-- SPLASH SCREEN -->
     <div id="splashScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-[#6e0d1e]/95 via-[#3d0610]/95 to-[#0f291c]/95 backdrop-blur-sm transition-opacity duration-700">
@@ -445,10 +524,6 @@
                 <span>Bắt đầu</span>
                 <i class="fa-solid fa-arrow-right text-amber-300 group-hover:translate-x-1 transition-transform"></i>
             </button>
-
-            <p class="mt-6 text-xs sm:text-sm text-amber-100/70">
-                <i class="fa-solid fa-music mr-1 text-amber-300"></i> Nhấn "Bắt đầu" để mở vòng quay
-            </p>
         </div>
     </div>
 
@@ -528,6 +603,76 @@
         </div>
     </div>
 
+    <!-- SPECIAL BOMB WINNER MODAL -->
+    <div id="bombModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md transition-opacity duration-500 p-4 overflow-hidden">
+        <div class="relative flex flex-col items-center justify-center w-full max-w-xl text-center">
+            <!-- Bomb Stage -->
+            <div class="bomb-stage w-full">
+                <!-- Giant SVG Christmas Bomb -->
+                <div id="xmasBombSvg" class="xmas-bomb">
+                    <svg viewBox="0 0 220 240" class="w-full h-full drop-shadow-[0_0_30px_rgba(255,80,0,0.65)]">
+                        <!-- Fuse Rope -->
+                        <path d="M110 55 C 110 20, 155 15, 165 38" stroke="#d4a373" stroke-width="8" fill="none" stroke-linecap="round"/>
+                        <!-- Glowing Spark -->
+                        <g class="fuse-spark">
+                            <circle cx="165" cy="38" r="14" fill="#ff9900" opacity="0.6"/>
+                            <path d="M165 14 L169 30 L186 24 L173 36 L188 46 L171 42 L167 59 L161 42 L144 48 L157 36 L142 26 L159 31 Z" fill="#fff200"/>
+                            <circle cx="165" cy="38" r="6" fill="#ffffff"/>
+                        </g>
+                        <!-- Metallic Collar -->
+                        <rect x="86" y="52" width="48" height="22" rx="6" fill="#4b5563" stroke="#9ca3af" stroke-width="3"/>
+                        <!-- Bomb Body (Glossy Dark Sphere) -->
+                        <defs>
+                            <radialGradient id="bombGrad" cx="35%" cy="32%" r="65%">
+                                <stop offset="0%" stop-color="#475569"/>
+                                <stop offset="45%" stop-color="#1e293b"/>
+                                <stop offset="100%" stop-color="#020617"/>
+                            </radialGradient>
+                        </defs>
+                        <circle cx="110" cy="145" r="76" fill="url(#bombGrad)" stroke="#ffd700" stroke-width="4"/>
+                        <!-- Gloss Reflection -->
+                        <ellipse cx="78" cy="112" rx="22" ry="12" transform="rotate(-32 78 112)" fill="#ffffff" opacity="0.22"/>
+                        <!-- Festive Red Ribbon Bow on Bomb -->
+                        <path d="M110 85 C 85 65, 65 80, 82 95 C 90 102, 102 96, 110 88 Z" fill="#dc2626" stroke="#ffd700" stroke-width="2"/>
+                        <path d="M110 85 C 135 65, 155 80, 138 95 C 130 102, 118 96, 110 88 Z" fill="#dc2626" stroke="#ffd700" stroke-width="2"/>
+                        <circle cx="110" cy="86" r="8" fill="#ffd700"/>
+                        <!-- Santa Hat Tilted on Left -->
+                        <path d="M52 105 Q 35 60, 75 45 Q 92 65, 92 92 Z" fill="#dc2626" stroke="#b91c1c" stroke-width="2"/>
+                        <rect x="44" y="96" width="52" height="14" rx="7" transform="rotate(-12 70 103)" fill="#ffffff"/>
+                        <circle cx="72" cy="44" r="10" fill="#ffffff"/>
+                        <!-- Warning Star Center -->
+                        <text x="110" y="160" text-anchor="middle" fill="#ffd700" font-size="38" font-weight="bold">★</text>
+                    </svg>
+                </div>
+
+                <!-- Reveal Content (appears after explosion) -->
+                <div id="bombWinnerReveal" class="bomb-winner-reveal absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-600/90 border-2 border-amber-300 text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-wider mb-3 shadow-lg animate-bounce">
+                        <i class="fa-solid fa-bomb"></i>
+                        <span>BÙM! QUẢ BOM GIÁNG SINH</span>
+                        <i class="fa-solid fa-bomb"></i>
+                    </div>
+                    <h2 class="font-festive text-3xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-red-400 drop-shadow-[0_4px_15px_rgba(255,215,0,0.8)] mb-4 leading-tight px-2">
+                        BẠN LÀ NGƯỜI VÔ CÙNG MAY MẮN!
+                    </h2>
+                    <div class="px-8 py-4 rounded-2xl bg-gradient-to-r from-red-700 via-amber-500 to-red-700 border-4 border-amber-200 shadow-[0_0_50px_rgba(255,215,0,0.95)]">
+                        <span id="bombWinnerName" class="font-elegant text-3xl sm:text-5xl font-bold text-white drop-shadow-md">
+                            Tên Nhân Sự
+                        </span>
+                    </div>
+                    <span id="bombWinnerBadge" class="mt-3 px-4 py-1 rounded-full bg-black/60 border border-amber-400/70 text-xs font-bold text-amber-200">
+                        Lượt bốc đặc biệt
+                    </span>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button id="btnCloseBombModal" class="mt-8 px-8 py-3 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-[#6e0d1e] font-bold text-lg shadow-[0_0_30px_rgba(255,215,0,0.7)] transition hover:scale-105 active:scale-95 opacity-0 pointer-events-none">
+                <i class="fa-solid fa-check mr-2"></i> Đóng & Tiếp tục
+            </button>
+        </div>
+    </div>
+
     <!-- ADMIN PASSWORD MODAL -->
     <div id="adminPassModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
         <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-[#4d0814] to-[#26040a] border-2 border-amber-400/70 p-6 shadow-2xl text-center">
@@ -593,8 +738,9 @@
 
                 <!-- Right Column: Tracking -->
                 <div class="flex flex-col">
-                    <h4 class="text-sm font-bold text-amber-200 mb-2 flex items-center gap-1.5">
-                        <i class="fa-solid fa-clipboard-check"></i> Theo dõi trạng thái bốc thăm
+                    <h4 class="text-sm font-bold text-amber-200 mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-clipboard-check mr-1"></i> Danh sách & Đánh dấu đặc biệt</span>
+                        <span class="text-[10px] text-red-300 font-semibold"><i class="fa-solid fa-bomb mr-0.5"></i> Tích ô vuông = Bomb</span>
                     </h4>
                     <div class="grid grid-cols-2 gap-2 mb-3 text-center">
                         <div class="p-2 rounded-xl bg-emerald-900/40 border border-emerald-500/40">
@@ -683,7 +829,7 @@
         const TILE_ICONS = ['fa-gift', 'fa-star', 'fa-snowflake', 'fa-bell', 'fa-candy-cane', 'fa-holly-berry'];
 
         let state = {
-            participants: [], // Array of { id, name, picked, pickedOrder }
+            participants: [], // Array of { id, name, picked, pickedOrder, isSpecial }
             isSpinning: false,
             pickCounter: 0
         };
@@ -735,9 +881,31 @@
             } catch (e) {}
         }
 
+        function playBombExplosionSound() {
+            try {
+                if (!audioCtx) return;
+                // Deep boom
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(28, audioCtx.currentTime + 0.65);
+                gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.7);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.72);
+                // Follow with celebratory chime
+                setTimeout(() => playWinSound(), 320);
+            } catch (e) {}
+        }
+
         /* =========================================
-           2. YOUTUBE BACKGROUND MUSIC API
+           2. YOUTUBE BACKGROUND MUSIC API (PLAYLIST 3 SONGS)
         ========================================= */
+        const PLAYLIST_IDS = ['aAkMkVFwAoo', 'LUjn3RpkcKY', 'LUjn3RpkcKY'];
+        let currentSongIdx = Math.floor(Math.random() * PLAYLIST_IDS.length);
         let ytPlayer = null;
         let isMusicPlaying = false;
 
@@ -751,11 +919,9 @@
             ytPlayer = new YT.Player('ytPlayer', {
                 height: '0',
                 width: '0',
-                videoId: 'aAkMkVFwAoo', // Mariah Carey - All I Want For Christmas Is You
+                videoId: PLAYLIST_IDS[currentSongIdx],
                 playerVars: {
                     autoplay: 1,
-                    loop: 1,
-                    playlist: 'aAkMkVFwAoo',
                     controls: 0,
                     showinfo: 0,
                     modestbranding: 1
@@ -771,12 +937,31 @@
                     onStateChange: (event) => {
                         if (event.data === YT.PlayerState.PLAYING) {
                             updateMusicUI(true);
-                        } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+                        } else if (event.data === YT.PlayerState.PAUSED) {
                             updateMusicUI(false);
+                        } else if (event.data === YT.PlayerState.ENDED) {
+                            playNextSong();
                         }
                     }
                 }
             });
+        }
+
+        function playNextSong() {
+            if (!ytPlayer || typeof ytPlayer.loadVideoById !== 'function') return;
+            // Pick next song rotating/randomizing among the 3 songs
+            let nextIdx = (currentSongIdx + 1) % PLAYLIST_IDS.length;
+            if (Math.random() > 0.5 && PLAYLIST_IDS.length > 1) {
+                const candidates = PLAYLIST_IDS.map((_, i) => i).filter(i => i !== currentSongIdx);
+                nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+            }
+            currentSongIdx = nextIdx;
+            try {
+                ytPlayer.loadVideoById(PLAYLIST_IDS[currentSongIdx]);
+                ytPlayer.setVolume(60);
+                ytPlayer.unMute();
+                updateMusicUI(true);
+            } catch (e) {}
         }
 
         // One-time fallback to start & unmute music on first user interaction
@@ -861,11 +1046,16 @@
 
         function setParticipantsFromNames(names) {
             const cleanNames = names.map(n => n.trim()).filter(n => n.length > 0);
+            // Preserve existing isSpecial flag if name matches
+            const specialMap = new Map(
+                state.participants.map(p => [p.name.trim().toLowerCase(), Boolean(p.isSpecial)])
+            );
             state.participants = cleanNames.map((name, index) => ({
                 id: index + 1,
                 name: name,
                 picked: false,
-                pickedOrder: null
+                pickedOrder: null,
+                isSpecial: specialMap.get(name.toLowerCase()) || false
             }));
             state.pickCounter = 0;
             saveState();
@@ -914,15 +1104,9 @@
 
                 if (p.picked) {
                     tile.classList.add('picked');
-                    tile.innerHTML = `
-                        <i class="fa-solid fa-check text-white text-xs sm:text-base"></i>
-                        <span class="text-[9px] sm:text-[10px] font-bold text-white/90 leading-none mt-0.5">#${p.id}</span>
-                    `;
+                    tile.innerHTML = `<i class="fa-solid fa-check text-white text-sm sm:text-xl drop-shadow"></i>`;
                 } else {
-                    tile.innerHTML = `
-                        <i class="fa-solid ${iconClass} text-white/95 drop-shadow text-xs sm:text-base"></i>
-                        <span class="text-[9px] sm:text-[10px] font-bold text-white/90 leading-none mt-0.5">#${p.id}</span>
-                    `;
+                    tile.innerHTML = `<i class="fa-solid ${iconClass} text-white/95 drop-shadow text-base sm:text-2xl"></i>`;
                 }
 
                 layer.appendChild(tile);
@@ -1042,9 +1226,13 @@
 
             const winner = state.participants[winnerIdx];
 
-            // Focus transition to gift box modal
+            // Focus transition: Special Bomb modal or Normal Gift Box modal
             setTimeout(() => {
-                openGiftBoxModal(winner);
+                if (winner.isSpecial) {
+                    openBombModal(winner);
+                } else {
+                    openGiftBoxModal(winner);
+                }
             }, 900);
         }
 
@@ -1056,7 +1244,7 @@
             const btnClose = document.getElementById('btnCloseGiftModal');
 
             nameDisplay.textContent = winner.name;
-            badge.textContent = `Ô số #${winner.id} • Lượt #${winner.pickedOrder}`;
+            badge.textContent = `Lượt trúng #${winner.pickedOrder}`;
 
             box.classList.remove('open');
             box.classList.add('shake');
@@ -1084,6 +1272,87 @@
             modal.classList.remove('flex');
             state.isSpinning = false;
             renderCircleBoard();
+        }
+
+        function openBombModal(winner) {
+            const modal = document.getElementById('bombModal');
+            const bomb = document.getElementById('xmasBombSvg');
+            const reveal = document.getElementById('bombWinnerReveal');
+            const flash = document.getElementById('bombFlash');
+            const nameDisplay = document.getElementById('bombWinnerName');
+            const badge = document.getElementById('bombWinnerBadge');
+            const btnClose = document.getElementById('btnCloseBombModal');
+
+            nameDisplay.textContent = winner.name;
+            badge.textContent = `✨ Nhân sự Đặc biệt • Lượt #${winner.pickedOrder} ✨`;
+
+            bomb.classList.remove('exploded');
+            bomb.classList.add('shake-hard');
+            reveal.classList.remove('show');
+            btnClose.classList.add('opacity-0', 'pointer-events-none');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // Intense shaking, then BOOM!
+            setTimeout(() => {
+                flash.classList.add('active');
+                playBombExplosionSound();
+                bomb.classList.remove('shake-hard');
+                bomb.classList.add('exploded');
+
+                setTimeout(() => {
+                    flash.classList.remove('active');
+                    reveal.classList.add('show');
+                    fireMassiveBombConfetti();
+
+                    setTimeout(() => {
+                        btnClose.classList.remove('opacity-0', 'pointer-events-none');
+                    }, 550);
+                }, 180);
+            }, 1350);
+        }
+
+        function closeBombModal() {
+            const modal = document.getElementById('bombModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            state.isSpinning = false;
+            renderCircleBoard();
+        }
+
+        function fireMassiveBombConfetti() {
+            if (typeof confetti !== 'function') return;
+            const duration = 3200;
+            const end = Date.now() + duration;
+
+            confetti({
+                particleCount: 120,
+                spread: 110,
+                origin: { x: 0.5, y: 0.45 },
+                colors: ['#ffd700', '#ff2a2a', '#00ff88', '#ffffff', '#ff9900']
+            });
+
+            (function frame() {
+                confetti({
+                    particleCount: 7,
+                    angle: 60,
+                    spread: 75,
+                    origin: { x: 0, y: 0.7 },
+                    colors: ['#ffd700', '#ff2a2a', '#00ff88', '#ff9900']
+                });
+                confetti({
+                    particleCount: 7,
+                    angle: 120,
+                    spread: 75,
+                    origin: { x: 1, y: 0.7 },
+                    colors: ['#ffd700', '#ff2a2a', '#00ff88', '#ff9900']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
         }
 
         function fireConfetti() {
@@ -1174,24 +1443,47 @@
             document.getElementById('adminUnpickedCount').textContent = unpicked;
             document.getElementById('adminPickedCount').textContent = picked;
 
-            state.participants.forEach(p => {
+            state.participants.forEach((p, idx) => {
                 const row = document.createElement('div');
-                row.className = `flex items-center justify-between px-3 py-2 rounded-lg text-xs border ${
+                row.className = `flex items-center justify-between px-3 py-2 rounded-lg text-xs border transition ${
                     p.picked
                         ? 'bg-amber-900/25 border-amber-500/40 text-amber-200'
-                        : 'bg-white/5 border-white/10 text-white/85'
+                        : p.isSpecial
+                            ? 'bg-red-900/35 border-red-400/60 text-amber-100'
+                            : 'bg-white/5 border-white/10 text-white/85'
                 }`;
-                row.innerHTML = `
-                    <div class="flex items-center gap-2 truncate">
-                        <span class="px-1.5 py-0.5 rounded bg-black/30 font-mono text-[10px] text-amber-300">#${p.id}</span>
-                        <span class="font-semibold truncate">${p.name}</span>
-                    </div>
-                    <span class="shrink-0 ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        p.picked ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
-                    }">
-                        ${p.picked ? `Đã trúng (#${p.pickedOrder})` : 'Chưa bốc'}
-                    </span>
-                `;
+
+                const leftWrap = document.createElement('label');
+                leftWrap.className = 'flex items-center gap-2.5 truncate cursor-pointer flex-1';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = Boolean(p.isSpecial);
+                checkbox.className = 'w-4 h-4 accent-red-500 rounded cursor-pointer shrink-0';
+                checkbox.title = 'Tích chọn để đặt làm người đặc biệt (Quả Bom Giáng Sinh)';
+                checkbox.addEventListener('change', () => {
+                    state.participants[idx].isSpecial = checkbox.checked;
+                    saveState();
+                    renderAdminTracking();
+                });
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'font-semibold truncate flex items-center gap-1.5';
+                nameSpan.innerHTML = p.isSpecial
+                    ? `${p.name} <i class="fa-solid fa-bomb text-red-400 text-[11px]" title="Quà Bom Đặc Biệt"></i>`
+                    : p.name;
+
+                leftWrap.appendChild(checkbox);
+                leftWrap.appendChild(nameSpan);
+
+                const statusBadge = document.createElement('span');
+                statusBadge.className = `shrink-0 ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    p.picked ? 'bg-amber-400/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
+                }`;
+                statusBadge.textContent = p.picked ? `Đã trúng (#${p.pickedOrder})` : 'Chưa bốc';
+
+                row.appendChild(leftWrap);
+                row.appendChild(statusBadge);
                 container.appendChild(row);
             });
         }
@@ -1332,16 +1624,16 @@
                     splash.style.display = 'none';
                     renderCircleBoard();
                 }, 700);
-            });
-
-            // Music toggle
+            // Music toggle & next song
             document.getElementById('btnToggleMusic').addEventListener('click', () => toggleMusic());
+            document.getElementById('btnNextSong').addEventListener('click', () => playNextSong());
 
             // Pick Gift
             document.getElementById('btnPickGift').addEventListener('click', startRandomDraw);
 
-            // Close Gift Modal
+            // Close Gift & Bomb Modals
             document.getElementById('btnCloseGiftModal').addEventListener('click', closeGiftBoxModal);
+            document.getElementById('btnCloseBombModal').addEventListener('click', closeBombModal);
 
             // Admin Auth
             document.getElementById('btnAdmin').addEventListener('click', openAdminPassModal);
